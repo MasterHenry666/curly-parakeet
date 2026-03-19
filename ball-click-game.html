@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>点小球游戏</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* 小球游戏特有样式 */
+        #gameArea {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            border: 2px solid #333;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            background-color: #f8f8f8;
+            background-image: linear-gradient(to bottom, #87CEEB, #E0F7FA);
+            overflow: hidden;
+        }
+        
+        .ball {
+            position: absolute;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .ball:hover {
+            transform: scale(1.1);
+        }
+        
+        .timer {
+            color: #333;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0,0,0,0.8);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 1000;
+        }
+        
+        .game-over h2 {
+            margin-bottom: 20px;
+        }
+        
+        .game-over p {
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+        
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+        }
+        
+        .start-screen h1 {
+            color: white;
+            font-size: 48px;
+            margin-bottom: 30px;
+        }
+        
+        .start-screen p {
+            font-size: 20px;
+            margin-bottom: 40px;
+            text-align: center;
+            max-width: 600px;
+        }
+        
+        .difficulty-container {
+            margin-bottom: 30px;
+        }
+        
+        @media (max-width: 768px) {
+            #gameArea {
+                width: 100%;
+                height: 400px;
+            }
+            
+            .start-screen h1 {
+                font-size: 36px;
+            }
+            
+            .start-screen p {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>点小球游戏</h1>
+        <div class="score-container">
+            <span>分数: </span>
+            <span id="score">0</span>
+            <span class="timer">时间: </span>
+            <span id="time">60</span>
+        </div>
+        <div id="gameArea">
+            <!-- 小球将在这里生成 -->
+            <div class="start-screen" id="startScreen">
+                <h1>点小球游戏</h1>
+                <p>在规定时间内点击尽可能多的小球获得高分！每次点击小球后，它会在新位置重新生成。</p>
+                <div class="difficulty-container">
+                    <label for="difficulty">难度设置: </label>
+                    <select id="difficulty">
+                        <option value="easy">简单</option>
+                        <option value="medium" selected>中等</option>
+                        <option value="hard">困难</option>
+                    </select>
+                </div>
+                <button id="startBtn">开始游戏</button>
+            </div>
+        </div>
+        <div class="controls">
+            <button id="pauseBtn">暂停游戏</button>
+            <button id="restartBtn">重新开始</button>
+        </div>
+    </div>
+    <script>
+        // 游戏变量
+        let score = 0;
+        let time = 60;
+        let gameActive = false;
+        let gamePaused = false;
+        let timerInterval;
+        let balls = [];
+        let ballCount = 5;
+        let ballSize = 50;
+        let ballSpeed = 1;
+        
+        // DOM元素
+        const gameArea = document.getElementById('gameArea');
+        const scoreElement = document.getElementById('score');
+        const timeElement = document.getElementById('time');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const startScreen = document.getElementById('startScreen');
+        const difficultySelect = document.getElementById('difficulty');
+        
+        // 初始化游戏
+        function initGame() {
+            score = 0;
+            time = 60;
+            gameActive = false;
+            gamePaused = false;
+            balls = [];
+            
+            // 根据难度设置参数
+            const difficulty = difficultySelect.value;
+            switch(difficulty) {
+                case 'easy':
+                    ballCount = 3;
+                    ballSize = 60;
+                    ballSpeed = 0.5;
+                    break;
+                case 'medium':
+                    ballCount = 5;
+                    ballSize = 50;
+                    ballSpeed = 1;
+                    break;
+                case 'hard':
+                    ballCount = 7;
+                    ballSize = 40;
+                    ballSpeed = 1.5;
+                    break;
+            }
+            
+            // 重置UI
+            scoreElement.textContent = score;
+            timeElement.textContent = time;
+            gameArea.innerHTML = '';
+            gameArea.appendChild(startScreen);
+            startScreen.style.display = 'flex';
+        }
+        
+        // 开始游戏
+        function startGame() {
+            gameActive = true;
+            gamePaused = false;
+            startScreen.style.display = 'none';
+            
+            // 生成初始小球
+            generateBalls();
+            
+            // 开始计时
+            timerInterval = setInterval(() => {
+                if (!gamePaused) {
+                    time--;
+                    timeElement.textContent = time;
+                    
+                    if (time <= 0) {
+                        endGame();
+                    }
+                }
+            }, 1000);
+        }
+        
+        // 暂停游戏
+        function pauseGame() {
+            gamePaused = !gamePaused;
+            pauseBtn.textContent = gamePaused ? '继续游戏' : '暂停游戏';
+        }
+        
+        // 结束游戏
+        function endGame() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            
+            // 显示游戏结束界面
+            const gameOverElement = document.createElement('div');
+            gameOverElement.className = 'game-over';
+            gameOverElement.innerHTML = `
+                <h2>游戏结束！</h2>
+                <p>最终得分: ${score}</p>
+                <button onclick="initGame()">重新开始</button>
+            `;
+            gameArea.appendChild(gameOverElement);
+        }
+        
+        // 生成小球
+        function generateBalls() {
+            for (let i = 0; i < ballCount; i++) {
+                createBall();
+            }
+        }
+        
+        // 创建单个小球
+        function createBall() {
+            const ball = document.createElement('div');
+            ball.className = 'ball';
+            
+            // 随机位置
+            const x = Math.random() * (gameArea.clientWidth - ballSize);
+            const y = Math.random() * (gameArea.clientHeight - ballSize);
+            
+            // 随机颜色
+            const colors = ['#FF5733', '#33FF57', '#3357FF', '#F3FF33', '#FF33F3', '#33FFF3'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            
+            ball.style.width = `${ballSize}px`;
+            ball.style.height = `${ballSize}px`;
+            ball.style.left = `${x}px`;
+            ball.style.top = `${y}px`;
+            ball.style.backgroundColor = color;
+            
+            // 点击事件
+            ball.addEventListener('click', () => {
+                if (gameActive && !gamePaused) {
+                    score++;
+                    scoreElement.textContent = score;
+                    ball.remove();
+                    createBall();
+                }
+            });
+            
+            gameArea.appendChild(ball);
+            balls.push(ball);
+        }
+        
+        // 事件监听
+        startBtn.addEventListener('click', startGame);
+        pauseBtn.addEventListener('click', pauseGame);
+        restartBtn.addEventListener('click', initGame);
+        
+        // 初始化游戏
+        initGame();
+    </script>
+</body>
+</html>
